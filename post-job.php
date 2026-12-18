@@ -1,0 +1,33 @@
+<?php
+require_once 'config.php'; require_login(); require_once 'partials.php';
+$pdo=db(); $eid=current_employer_id();
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $title=trim($_POST['job_title']??''); $company=trim($_POST['company_name']??''); $employment=$_POST['employment_type']??'Full-time'; $experience=trim($_POST['experience_required']??''); $location=trim($_POST['job_location']??'');
+    $validEmployment=['Full-time','Part-time','Contract','Internship','Temporary','Freelance','Other']; $jobType=$_POST['job_type']??'Permanent'; $validJob=['Permanent','Contract','Temporary','Internship','Freelance','Other']; $workplace=$_POST['workplace_type']??'On-site';
+    if($title===''||$company===''||$experience===''||$location===''){flash('Please complete all required job fields.','error');redirect('post-job.php');}
+    if(!in_array($employment,$validEmployment,true))$employment='Full-time'; if(!in_array($jobType,$validJob,true))$jobType='Permanent'; if(!in_array($workplace,['On-site','Remote','Hybrid'],true))$workplace='On-site';
+    $min=($_POST['salary_min']??'')!==''?(float)$_POST['salary_min']:null; $max=($_POST['salary_max']??'')!==''?(float)$_POST['salary_max']:null;
+    $lat=($_POST['latitude']??'')!==''?(float)$_POST['latitude']:null; $lng=($_POST['longitude']??'')!==''?(float)$_POST['longitude']:null;
+    $st=$pdo->prepare('INSERT INTO jobs (employer_id,job_title,company_name,employment_type,experience_required,expected_salary_min_lpa,expected_salary_max_lpa,job_location,location_latitude,location_longitude,job_type,workplace_type,job_description,requirements,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+    $st->execute([$eid,$title,$company,$employment,$experience,$min,$max,$location,$lat,$lng,$jobType,$workplace,trim($_POST['job_description']??''),trim($_POST['requirements']??''),'published']);
+    $jid=(int)$pdo->lastInsertId(); $n=$pdo->prepare('INSERT INTO notifications (employer_id,title,message,notification_type,related_job_id) VALUES (?,?,?,?,?)');$n->execute([$eid,'Job published','Your opening “'.$title.'” is now published.','job',$jid]);
+    flash('Your job has been published successfully.'); redirect('post-job.php');
+}
+$st=$pdo->prepare('SELECT * FROM jobs WHERE employer_id=? ORDER BY created_at DESC');$st->execute([$eid]);$jobs=$st->fetchAll();
+$employer=db()->prepare('SELECT company_name FROM employer_profiles WHERE id=?');$employer->execute([$eid]);$companyDefault=$employer->fetchColumn()?:'Your Company';
+page_header('Post a job','jobs');
+?>
+<div class="page-intro"><div><div class="eyebrow">GROW YOUR TEAM</div><h1>Post a <span>new opportunity.</span></h1><p class="muted">Tell candidates what you need and who you’re looking for.</p></div><div class="intro-icon">＋</div></div>
+<div class="form-layout"><form method="post" class="panel form-panel"><div class="panel-heading"><div><h2>Job details</h2><p>Fields marked * are required.</p></div><span class="step-badge">NEW OPENING</span></div>
+<div class="form-grid"><label class="span-2">Job title *<input name="job_title" required placeholder="e.g. Senior Frontend Developer"></label><label>Company name *<input name="company_name" required value="<?= e((string)$companyDefault) ?>"></label><label>Employment type *<select name="employment_type"><?php foreach(['Full-time','Part-time','Contract','Internship','Temporary','Freelance','Other'] as $v): ?><option><?= e($v) ?></option><?php endforeach; ?></select></label><label>Experience required *<input name="experience_required" required placeholder="e.g. 2–4 years"></label><label>Job type *<select name="job_type"><?php foreach(['Permanent','Contract','Temporary','Internship','Freelance','Other'] as $v): ?><option><?= e($v) ?></option><?php endforeach; ?></select></label><label>Expected salary (LPA)<div class="inline-inputs"><input type="number" name="salary_min" min="0" step=".1" placeholder="Min"><span>to</span><input type="number" name="salary_max" min="0" step=".1" placeholder="Max"></div></label><label>Workplace type *<select name="workplace_type"><option>On-site</option><option>Remote</option><option>Hybrid</option></select></label>
+<label class="span-2">Job location *<input id="jobLocation" name="job_location" required placeholder="Search a city, address or tap on map"><small class="field-help">Select a result or click a point on the map to fill the location.</small></label>
+<div class="span-2 map-panel"><div class="map-search-row"><input id="mapSearch" placeholder="Search location (e.g. Rajkot, Gujarat)" aria-label="Search map location"><button type="button" class="btn secondary" id="mapSearchBtn">Find location</button></div><div id="jobMap" class="map-placeholder"><div class="map-grid"></div><div class="map-pin">⌖</div><div class="map-help"><b>Location picker</b><span>Add a Google Maps API key in post-job.php to enable interactive map selection.</span></div></div><input type="hidden" name="latitude" id="latitude"><input type="hidden" name="longitude" id="longitude"></div>
+<label class="span-2">Job description<textarea name="job_description" rows="4" placeholder="Describe the role, responsibilities and what success looks like..."></textarea></label><label class="span-2">Requirements<textarea name="requirements" rows="3" placeholder="Skills, qualifications and experience..."></textarea></label></div>
+<div class="form-actions"><span class="muted tiny">Review details before publishing.</span><button class="btn primary" type="submit">Publish job <span>→</span></button></div></form>
+<aside class="form-aside"><div class="side-card"><div class="side-card-icon">✦</div><h3>Make your opening stand out</h3><ul class="tip-list"><li>Use a clear, specific job title.</li><li>Share a realistic salary range.</li><li>Describe the role and must-have skills.</li><li>Choose the correct workplace type.</li></ul></div><div class="side-card"><h3>Your published jobs</h3><div class="big-number"><?= count($jobs) ?></div><p class="muted">Total openings created</p><div class="job-mini-list"><?php foreach(array_slice($jobs,0,3) as $job): ?><div><span class="job-mini-icon">▣</span><span><b><?= e($job['job_title']) ?></b><small><?= e($job['job_location']) ?></small></span><span class="tiny-status"><?= e(ucfirst($job['status'])) ?></span></div><?php endforeach; ?><?php if(!$jobs): ?><p class="muted tiny">Your published jobs will appear here.</p><?php endif; ?></div></div></aside></div>
+<?php
+// Optional Google Maps integration. Add your restricted API key in config.php as MAPS_API_KEY.
+if (defined('MAPS_API_KEY') && MAPS_API_KEY !== ''):
+?>
+<script async defer src="https://maps.googleapis.com/maps/api/js?key=<?= e(MAPS_API_KEY) ?>&callback=initJobMap"></script>
+<?php endif; page_footer('jobs'); ?>

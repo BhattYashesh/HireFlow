@@ -1,0 +1,28 @@
+HIRE FLOW - START HERE
+
+1. Extract the ZIP into your XAMPP htdocs folder. Example:
+   C:\xampp\htdocs\hireflow
+
+2. Start Apache and MySQL from XAMPP.
+
+3. In phpMyAdmin, select the existing database named student and import database.sql.
+   IMPORTANT: This combined SQL is non-destructive. It does not DROP your existing tables.
+   Back up the student database before importing any schema changes.
+
+4. Open config.php and confirm DB_HOST, DB_NAME, DB_USER and DB_PASS match your local MySQL setup.
+
+5. Open:
+   http://localhost/hireflow/login.php
+
+EMPLOYER:
+   Username: student
+   Password: student
+
+EMPLOYEE:
+   Click Create employee account, or visit:
+   http://localhost/hireflow/employee-signup.php
+
+EMPLOYEE SIGN IN:
+   http://localhost/hireflow/employee-login.php
+
+Employer and employee features use the same database and one PHP application.

@@ -1,0 +1,16 @@
+<?php
+require_once 'config.php'; require_login(); require_once 'partials.php';
+$pdo=db(); $industry=trim($_GET['industry']??''); $location=trim($_GET['location']??''); $q=trim($_GET['q']??'');
+$sql="SELECT * FROM employee_profiles WHERE profile_status='active'"; $args=[];
+if($industry!==''){ $sql.=" AND industry=?"; $args[]=$industry; }
+if($location!==''){ $sql.=" AND location LIKE ?"; $args[]='%'.$location.'%'; }
+if($q!==''){ $sql.=" AND (full_name LIKE ? OR job_title LIKE ? OR skills LIKE ?)"; array_push($args,'%'.$q.'%','%'.$q.'%','%'.$q.'%'); }
+$sql.=" ORDER BY created_at DESC"; $st=$pdo->prepare($sql); $st->execute($args); $rows=$st->fetchAll();
+page_header('Search talent','home');
+?>
+<div class="page-intro"><div><div class="eyebrow">GLOBAL SEARCH</div><h1>Find your <span>right fit.</span></h1><p class="muted">Search professionals by skills, industry and location.</p></div><a href="index.php" class="btn secondary">← Back to discovery</a></div>
+<form class="filter-panel" method="get"><label>Search by name or skill<input name="q" value="<?= e($q) ?>" placeholder="e.g. React developer"></label><label>Industry<select name="industry"><option value="">All industries</option><?php foreach(['Software & IT','Design','Marketing','Sales','Human Resources','Finance','Operations','Healthcare','Education'] as $v): ?><option value="<?= e($v) ?>" <?= $industry===$v?'selected':'' ?>><?= e($v) ?></option><?php endforeach; ?></select></label><label>Location<input name="location" value="<?= e($location) ?>" placeholder="City or region"></label><button class="btn primary" type="submit">Search talent →</button></form>
+<div class="section-heading"><div><h2><?= count($rows) ?> profiles found</h2><p class="muted">Results update according to your selected filters.</p></div></div>
+<?php if($rows): ?><div class="talent-grid"><?php foreach($rows as $emp): ?><article class="talent-card"><div class="talent-card-top"><img src="<?= e($emp['profile_image'] ?: 'assets/avatar-placeholder.svg') ?>" alt="<?= e($emp['full_name']) ?>"><span class="status-pill">Available</span></div><h3><?= e($emp['full_name']) ?></h3><p class="muted"><?= e($emp['job_title'] ?: 'Professional') ?></p><div class="talent-meta"><span>◷ <?= e((string)$emp['experience_years']) ?> yrs</span><span>⌖ <?= e($emp['location'] ?: 'Not specified') ?></span></div><div class="talent-tags"><span><?= e($emp['industry'] ?: 'Industry not set') ?></span></div><div class="talent-card-bottom"><div><small>Expected salary</small><b><?= $emp['expected_salary_lpa']!==null?'₹'.e(number_format((float)$emp['expected_salary_lpa'],1)).' LPA':'Not specified' ?></b></div><button class="btn secondary small-btn" type="button" data-open-employee="<?= (int)$emp['id'] ?>">View profile ↗</button></div></article><?php endforeach; ?></div><?php else: ?><div class="empty-state"><div class="empty-illustration">⌕</div><h3>No matching profiles</h3><p>Try another industry or location, or clear your search filters.</p><a class="btn secondary" href="search.php">Clear filters</a></div><?php endif; ?>
+<div class="modal-backdrop" id="employeeModal" hidden><div class="modal-card"><button class="modal-close" type="button" data-close-modal>×</button><div id="employeeModalBody"></div></div></div>
+<?php page_footer('home'); ?>
